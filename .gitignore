@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local environments and build output
+.venv/
+venv/
+build/
+dist/
+
+# Local databases and backups (never commit personal records)
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+
+# Local configuration and tooling output
+.env
+.env.*
+!.env.example
+.pytest_cache/
+.coverage

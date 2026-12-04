@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f8">
+  <title>Deli Choubo — 配達員の収支管理</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" data-nav="dashboard" aria-label="Deli Choubo ホーム">
+        <span class="brand-mark">d<span>.</span></span>
+        <span><strong>deli-choubo</strong><small>DELIVERY FINANCE</small></span>
+      </a>
+      <div class="nav-caption">ワークスペース</div>
+      <nav class="main-nav" aria-label="メインナビゲーション">
+        <button class="nav-item active" data-nav="dashboard"><span class="nav-icon">◫</span>概要</button>
+        <button class="nav-item" data-nav="deliveries"><span class="nav-icon">↗</span>配達記録</button>
+        <button class="nav-item" data-nav="income"><span class="nav-icon">￥</span>入金記録</button>
+        <button class="nav-item" data-nav="expenses"><span class="nav-icon">↘</span>経費記録</button>
+        <button class="nav-item" data-nav="ledger"><span class="nav-icon">▤</span>帳簿・申告</button>
+        <button class="nav-item" data-nav="settings"><span class="nav-icon">⚙</span>設定</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="privacy-card">
+          <span class="privacy-dot"></span>
+          <div><strong>データはこのPCに保存</strong><small>ローカル SQLite データベース</small></div>
+        </div>
+        <div class="sidebar-footer">DELI-CHOUBO <span>v1.0</span></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="breadcrumb"><span>ワークスペース</span><b>/</b><strong id="page-breadcrumb">概要</strong></div>
+        <div class="topbar-actions">
+          <span class="today-label" id="today-label"></span>
+          <button class="button button-outline button-small" id="import-button" type="button">↑ CSVを取り込む</button>
+          <input id="csv-file" type="file" accept=".csv,text/csv" hidden>
+          <button class="button button-primary button-small" id="export-button" type="button">↓ CSVを書き出す</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="page active" id="page-dashboard">
+          <div class="page-heading heading-with-controls">
+            <div><div class="eyebrow">YOUR BUSINESS AT A GLANCE</div><h1>おかえりなさい<span class="heading-period">。</span></h1>
+              <p>配達の記録から、日々の収支を見える化します。</p></div>
+            <div class="filter-bar">
+              <label class="sr-only" for="filter-year">年</label><select id="filter-year" aria-label="年"></select>
+              <label class="sr-only" for="filter-month">月</label><select id="filter-month" aria-label="月"><option value="">すべての月</option></select>
+              <label class="sr-only" for="filter-platform">プラットフォーム</label>
+              <select id="filter-platform" aria-label="プラットフォーム"><option value="">すべてのPF</option><option>Uber Eats</option><option>出前館</option></select>
+              <button class="button button-primary button-small" id="apply-filter" type="button">適用</button>
+            </div>
+          </div>
+
+          <div class="metrics-grid">
+            <article class="metric-card metric-primary">
+              <div class="metric-top"><span>帳簿上の売上</span><span class="metric-icon">￥</span></div>
+              <div class="metric-value" id="metric-income">—</div><div class="metric-foot">入金記録をもとに集計</div>
+            </article>
+            <article class="metric-card"><div class="metric-top"><span>配達稼働時間</span><span class="metric-icon icon-lime">◷</span></div>
+              <div class="metric-value" id="metric-hours">—</div><div class="metric-foot" id="metric-days">稼働日 —</div></article>
+            <article class="metric-card"><div class="metric-top"><span>走行距離</span><span class="metric-icon icon-blue">⌁</span></div>
+              <div class="metric-value" id="metric-distance">—</div><div class="metric-foot" id="metric-jobs">配達 — 件</div></article>
+            <article class="metric-card"><div class="metric-top"><span>配達ベース時給</span><span class="metric-icon icon-gold">↗</span></div>
+              <div class="metric-value" id="metric-hourly">—</div><div class="metric-foot">配達記録の売上 ÷ 稼働時間</div></article>
+          </div>
+
+          <div class="dashboard-grid">
+            <article class="panel performance-panel">
+              <div class="panel-heading"><div><h2>稼働パフォーマンス</h2><p>選択した期間の配達効率</p></div><span class="live-pill"><i></i> 集計中</span></div>
+              <div class="performance-stats">
+                <div><span>キロ単価</span><strong id="metric-per-km">—</strong></div>
+                <div><span>1件あたり売上</span><strong id="metric-per-job">—</strong></div>
+                <div><span>1時間あたり件数</span><strong id="metric-jobs-hour">—</strong></div>
+              </div>
+              <div class="chart-heading"><strong>配達記録の売上推移</strong><span>日別</span></div>
+              <div class="bar-chart" id="delivery-chart" aria-label="日別売上グラフ"></div>
+              <div class="chart-axis" id="chart-axis"></div>
+            </article>
+            <article class="panel side-summary">
+              <div class="panel-heading"><div><h2>収支サマリー</h2><p>帳簿に記録された金額</p></div><span class="summary-icon">◒</span></div>
+              <div class="summary-row"><span><i class="legend-dot income-dot"></i>売上高（入金）</span><strong id="summary-income">—</strong></div>
+              <div class="summary-row"><span><i class="legend-dot expense-dot"></i>必要経費</span><strong id="summary-expenses">—</strong></div>
+              <div class="summary-net"><span>差引金額</span><strong id="summary-net">—</strong></div>
+              <div class="summary-note"><span>i</span><p>配達記録の金額は効率分析用です。帳簿の売上高には入金記録のみを計上しています。</p></div>
+              <button class="text-link" data-nav="ledger">帳簿を確認する <span>→</span></button>
+            </article>
+          </div>
+
+          <article class="panel table-panel">
+            <div class="panel-heading"><div><h2>最近の配達記録</h2><p>最新の稼働をチェック</p></div><button class="text-link" data-nav="deliveries">すべて見る <span>→</span></button></div>
+            <div class="table-wrap"><table><thead><tr><th>日付</th><th>プラットフォーム</th><th>種別</th><th>時間</th><th>距離</th><th class="align-right">金額</th></tr></thead><tbody id="recent-deliveries"></tbody></table></div>
+          </article>
+        </section>
+
+        <section class="page" id="page-deliveries">
+          <div class="page-heading"><div><div class="eyebrow">DELIVERY LOG</div><h1>配達記録</h1><p>日々の稼働を記録して、配達効率を振り返りましょう。</p></div></div>
+          <article class="panel form-panel">
+            <div class="panel-heading"><div><h2 id="deliveries-form-title">配達を記録する</h2><p>Enterで次の項目へ。最後の項目または Ctrl + Enter で登録。</p></div><span class="form-chip">新しい記録</span></div>
+            <form class="record-form" data-form="deliveries">
+              <input type="hidden" name="id">
+              <label>日付<input name="date" type="text" inputmode="numeric" placeholder="YYYY/MM/DD" autocomplete="off" required></label>
+              <label>金額 <span class="unit">円</span><input name="amount" type="number" step="1" placeholder="0" required></label>
+              <label>プラットフォーム<select name="platform"><option>Uber Eats</option><option>出前館</option></select></label>
+              <label>種別<select name="type"><option>配達売上</option><option>クエスト</option></select></label>
+              <label>開始時刻<input name="start_time" type="time"></label>
+              <label>所要時間 <span class="unit">分</span><input name="duration" type="number" min="0" step="1" placeholder="0"></label>
+              <label>走行距離 <span class="unit">km</span><input name="distance" type="number" min="0" step="0.1" placeholder="0"></label>
+              <label class="span-2">備考<input name="note" type="text" placeholder="任意"></label>
+              <div class="form-actions"><button class="button button-primary" type="submit">記録を追加 <span>↗</span></button><button class="button button-quiet" type="button" data-clear="deliveries">クリア</button></div>
+            </form>
+          </article>
+          <article class="panel table-panel">
+            <div class="panel-heading"><div><h2>配達履歴</h2><p id="deliveries-count">—</p></div></div>
+            <div class="table-wrap"><table><thead><tr><th>日付</th><th>開始</th><th>プラットフォーム</th><th>種別</th><th>所要時間</th><th>距離</th><th class="align-right">金額</th><th></th></tr></thead><tbody id="deliveries-table"></tbody></table></div>
+          </article>
+        </section>
+
+        <section class="page" id="page-income">
+          <div class="page-heading"><div><div class="eyebrow">PAYOUTS</div><h1>入金記録</h1><p>振込明細を記録。ここに登録した入金が帳簿の売上高になります。</p></div></div>
+          <article class="panel form-panel">
+            <div class="panel-heading"><div><h2 id="income-form-title">入金を記録する</h2><p>Enterで次へ、最後の項目または Ctrl + Enter で登録。</p></div><span class="form-chip">売上計上の対象</span></div>
+            <form class="record-form" data-form="income">
+              <input type="hidden" name="id">
+              <label>振込日<input name="date" type="text" inputmode="numeric" placeholder="YYYY/MM/DD" autocomplete="off" required></label>
+              <label>プラットフォーム<select name="platform"><option>Uber Eats</option><option>出前館</option></select></label>
+              <label>金額 <span class="unit">円</span><input name="amount" type="number" step="1" placeholder="0" required></label>
+              <label class="span-2">備考<input name="note" type="text" placeholder="振込期間など"></label>
+              <div class="form-actions"><button class="button button-primary" type="submit">入金を追加 <span>↗</span></button><button class="button button-quiet" type="button" data-clear="income">クリア</button></div>
+            </form>
+          </article>
+          <article class="panel table-panel">
+            <div class="panel-heading"><div><h2>入金履歴</h2><p id="income-count">—</p></div><strong class="table-total" id="income-total">—</strong></div>
+            <div class="table-wrap"><table><thead><tr><th>振込日</th><th>プラットフォーム</th><th>備考</th><th class="align-right">金額</th><th></th></tr></thead><tbody id="income-table"></tbody></table></div>
+          </article>
+        </section>
+
+        <section class="page" id="page-expenses">
+          <div class="page-heading"><div><div class="eyebrow">BUSINESS EXPENSES</div><h1>経費記録</h1><p>事業で使った費用を記録し、家事按分も自動で反映します。</p></div></div>
+          <article class="panel form-panel">
+            <div class="panel-heading"><div><h2 id="expenses-form-title">経費を記録する</h2><p>Enterで次へ、最後の項目または Ctrl + Enter で登録。</p></div><span class="form-chip">家事按分に対応</span></div>
+            <form class="record-form" data-form="expenses">
+              <input type="hidden" name="id">
+              <label>日付<input name="date" type="text" inputmode="numeric" placeholder="YYYY/MM/DD" autocomplete="off" required></label>
+              <label>科目<select name="subject"><option>ガソリン代</option><option>駐輪場代</option><option>通信費</option><option>消耗品費</option><option>修繕費</option><option>保険料</option><option>雑費</option><option>その他</option></select></label>
+              <label class="span-2">摘要<input name="description" type="text" placeholder="何に使ったか" required></label>
+              <label>金額 <span class="unit">円</span><input name="amount" type="number" step="1" placeholder="0" required></label>
+              <label>取引先<input name="vendor" type="text" placeholder="任意"></label>
+              <label>経費区分<select name="category"><option>100%事業用</option><option>家事按分対象</option></select></label>
+              <div class="form-actions"><button class="button button-primary" type="submit">経費を追加 <span>↗</span></button><button class="button button-quiet" type="button" data-clear="expenses">クリア</button></div>
+            </form>
+          </article>
+          <article class="panel table-panel">
+            <div class="panel-heading"><div><h2>経費履歴</h2><p id="expenses-count">—</p></div><strong class="table-total" id="expenses-total">—</strong></div>
+            <div class="table-wrap"><table><thead><tr><th>日付</th><th>科目・摘要</th><th>取引先</th><th>区分</th><th class="align-right">金額</th><th></th></tr></thead><tbody id="expenses-table"></tbody></table></div>
+          </article>
+        </section>
+
+        <section class="page" id="page-ledger">
+          <div class="page-heading"><div><div class="eyebrow">TAX-READY BOOKKEEPING</div><h1>帳簿・申告</h1><p>入金を売上高として計上。按分後の事業経費をまとめて確認できます。</p></div></div>
+          <div class="ledger-notice"><span>i</span><div><strong>帳簿の売上基準について</strong><p>配達記録は稼働分析用です。帳簿の売上には「入金記録」のみを計上します。</p></div></div>
+          <div class="ledger-cards">
+            <article class="metric-card"><div class="metric-top"><span>売上高</span><span class="metric-icon">￥</span></div><div class="metric-value" id="ledger-income">—</div><div class="metric-foot">入金記録</div></article>
+            <article class="metric-card"><div class="metric-top"><span>必要経費</span><span class="metric-icon icon-gold">↘</span></div><div class="metric-value" id="ledger-expenses">—</div><div class="metric-foot">按分後の金額</div></article>
+            <article class="metric-card metric-primary"><div class="metric-top"><span>差引金額</span><span class="metric-icon">◒</span></div><div class="metric-value" id="ledger-net">—</div><div class="metric-foot">売上高 − 必要経費</div></article>
+          </div>
+          <article class="panel table-panel">
+            <div class="panel-heading"><div><h2>仕訳一覧</h2><p>駐輪場代の稼働日按分も含みます。</p></div><div class="filter-bar compact"><select id="ledger-year" aria-label="帳簿の年"></select><select id="ledger-month" aria-label="帳簿の月"><option value="">すべての月</option></select></div></div>
+            <div class="table-wrap"><table><thead><tr><th>日付</th><th>科目</th><th>摘要</th><th>取引先</th><th class="align-right">金額</th><th>備考</th></tr></thead><tbody id="ledger-table"></tbody></table></div>
+          </article>
+        </section>
+
+        <section class="page" id="page-settings">
+          <div class="page-heading"><div><div class="eyebrow">PREFERENCES</div><h1>設定</h1><p>車両経費の按分と駐輪場代の計算に使う値を設定します。</p></div></div>
+          <article class="panel settings-panel">
+            <form id="settings-form">
+              <div class="settings-section"><span class="settings-symbol">⌁</span><div class="settings-copy"><h2>車両経費の家事按分</h2><p>配達距離 ÷ 総走行距離で、按分対象の経費の事業割合を計算します。</p></div>
+                <div class="settings-fields"><label>期首オドメーター <span>km</span><input name="odo_start" type="number" min="0" step="0.1" required></label><label>期末オドメーター <span>km</span><input name="odo_end" type="number" min="0" step="0.1" required></label><label>配達距離補正倍率<input name="distance_factor" type="number" min="0.01" step="0.01" required></label></div>
+                <div class="ratio-preview"><span>現在の事業使用割合</span><strong id="business-ratio">—</strong><small id="ratio-detail"></small></div>
+              </div>
+              <div class="settings-section"><span class="settings-symbol parking-symbol">P</span><div class="settings-copy"><h2>駐輪場代の月額按分</h2><p>月額料金 × 月の配達稼働日数 ÷ 暦日数で、月末に自動計上します。</p></div>
+                <div class="settings-fields"><label>月額駐輪場代 <span>円</span><input name="parking_monthly" type="number" min="0" step="1" required></label></div>
+              </div>
+              <div class="settings-bottom"><p>保存先：<code>~/delivery_manager.db</code></p><button class="button button-primary" type="submit">設定を保存 <span>✓</span></button></div>
+            </form>
+          </article>
+          <article class="panel import-help">
+            <div class="panel-heading"><div><h2>CSVインポート</h2><p>配達・入金・経費ページから、列名付きCSVを取り込めます。</p></div><span class="import-icon">↥</span></div>
+            <p>対応ヘッダー例：配達 <code>date, start_time, duration, platform, type, amount, count, distance, note</code> ／ 入金 <code>date, platform, amount, note</code> ／ 経費 <code>date, description, subject, amount, vendor, category</code></p>
+            <p>日本語の列名（「日付」「金額(円)」など）にも対応しています。既存の記録は上書きせず、追加で登録します。</p>
+          </article>
+        </section>
+      </div>
+      <footer class="content-footer"><span>DELI-CHOUBO</span><span>配達の毎日を、もっとクリアに。</span></footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
